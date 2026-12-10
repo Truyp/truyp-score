@@ -38,7 +38,7 @@ def salvar_usuario(novo_user, nova_senha):
 # --- CONFIGURAÇÃO DA API (URL OFICIAL V3) ---
 API_KEY = "564651f9fa80d6ee58eb7b41bc374e1a"
 HEADERS = {"x-apisports-key": API_KEY}
-BASE_URL = "https://v3.football.api-sports.io"
+BASE_URL = "https://api-sports.io"
 
 # --- CONTROLE DE SESSÃO ---
 if "autenticado" not in st.session_state:
