@@ -1,6 +1,8 @@
 import streamlit as st
 import requests
 import pandas as pd
+import json
+import os
 from datetime import datetime
 
 st.set_page_config(page_title="Truyp Score", page_icon="⚽", layout="wide")
@@ -11,37 +13,80 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# --- CONTROLE DE ACESSO (5 USUÁRIOS) ---
-USUARIOS_PERMITIDOS = {
-    "admin": "1234",
-    "user2": "senha2",
-    "user3": "senha3",
-    "user4": "senha4",
-    "user5": "senha5"
+# --- GERENCIAMENTO DE USUÁRIOS (MÁXIMO 5) ---
+ARQUIVO_USUARIOS = "usuarios.json"
+LIMITE_USUARIOS = 5
+
+USUARIOS_INICIAIS = {
+    "admin": "1234"
 }
 
-if "autenticado" not in st.session_state:
-    st.session_state.autenticado = False
+def carregar_usuarios():
+    if os.path.exists(ARQUIVO_USUARIOS):
+        with open(ARQUIVO_USUARIOS, "r") as f:
+            return json.load(f)
+    return USUARIOS_INICIAIS.copy()
 
-if not st.session_state.autenticado:
-    st.title("🔒 Truyp Score — Acesso Restrito")
-    col1, _ = st.columns([1, 2])
-    with col1:
-        usuario = st.text_input("Usuário")
-        senha = st.text_input("Senha", type="password")
-        if st.button("Entrar"):
-            if usuario in USUARIOS_PERMITIDOS and USUARIOS_PERMITIDOS[usuario] == senha:
-                st.session_state.autenticado = True
-                st.rerun()
-            else:
-                st.error("Usuário ou senha incorretos.")
-    st.stop()
+def salvar_usuario(novo_user, nova_senha):
+    usuarios = carregar_usuarios()
+    if len(usuarios) >= LIMITE_USUARIOS:
+        return False, "Limite máximo de 5 usuários atingido."
+    if novo_user in usuarios:
+        return False, "Este nome de usuário já existe."
+    if not novo_user or not nova_senha:
+        return False, "Preencha usuário e senha."
+    
+    usuarios[novo_user] = nova_senha
+    with open(ARQUIVO_USUARIOS, "w") as f:
+        json.dump(usuarios, f)
+    return True, "Cadastro realizado com sucesso! Você já pode entrar."
 
 # --- CONFIGURAÇÃO DA API ---
 API_KEY = "564651f9fa80d6ee58eb7b41bc374e1a"
 HEADERS = {"x-apisports-key": API_KEY}
 BASE_URL = "https://api-sports.io"
 
+# --- TELA DE ACESSO (LOGIN E CADASTRO) ---
+if "autenticado" not in st.session_state:
+    st.session_state.autenticado = False
+    st.session_state.usuario_atual = ""
+
+if not st.session_state.autenticado:
+    st.title("⚽ Truyp Score")
+    usuarios_cadastrados = carregar_usuarios()
+    vagas_restantes = LIMITE_USUARIOS - len(usuarios_cadastrados)
+    
+    col1, _ = st.columns([1, 1.5])
+    with col1:
+        aba_login, aba_cadastro = st.tabs(["🔑 Entrar", f"📝 Criar Conta ({vagas_restantes} vagas)"])
+        
+        with aba_login:
+            usuario = st.text_input("Usuário", key="login_user")
+            senha = st.text_input("Senha", type="password", key="login_pass")
+            if st.button("Acessar Painel", use_container_width=True):
+                if usuario in usuarios_cadastrados and usuarios_cadastrados[usuario] == senha:
+                    st.session_state.autenticado = True
+                    st.session_state.usuario_atual = usuario
+                    st.rerun()
+                else:
+                    st.error("Usuário ou senha incorretos.")
+                    
+        with aba_cadastro:
+            if vagas_restantes <= 0:
+                st.warning("🔒 Todas as 5 vagas de acesso já foram preenchidas.")
+            else:
+                st.caption(f"Restam **{vagas_restantes}** vaga(s) disponível(is).")
+                novo_user = st.text_input("Escolha um Usuário", key="cad_user").strip()
+                nova_senha = st.text_input("Crie uma Senha", type="password", key="cad_pass").strip()
+                if st.button("Cadastrar e Liberar Acesso", use_container_width=True):
+                    sucesso, msg = salvar_usuario(novo_user, nova_senha)
+                    if sucesso:
+                        st.success(msg)
+                    else:
+                        st.error(msg)
+    st.stop()
+
+# --- FUNÇÕES DE DADOS COM CACHE ---
 @st.cache_data(ttl=21600)
 def buscar_jogos_do_dia():
     hoje = datetime.now().strftime("%Y-%m-%d")
@@ -59,8 +104,15 @@ def buscar_estatisticas_jogo(fixture_id):
     return res.get("response", [])
 
 # --- PAINEL PRINCIPAL ---
-st.title("⚽ Truyp Score")
-st.caption("Scanner Ao Vivo & Análise Pré-Jogo | Cache ativo: Ao vivo (2 min) e Grade do dia (6h).")
+col_titulo, col_sair = st.columns([5, 1])
+with col_titulo:
+    st.title("⚽ Truyp Score")
+    st.caption(f"Bem-vindo, **{st.session_state.usuario_atual}** | Cache ativo: Ao vivo (2 min) e Grade (6h).")
+with col_sair:
+    st.write("")
+    if st.button("Sair"):
+        st.session_state.autenticado = False
+        st.rerun()
 
 aba_live, aba_pre = st.tabs(["🔴 Scanner Ao Vivo", "📊 Jogos do Dia (Pré)"])
 
