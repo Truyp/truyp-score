@@ -7,12 +7,6 @@ from datetime import datetime
 
 st.set_page_config(page_title="Truyp Score", page_icon="⚽", layout="wide")
 
-st.markdown("""
-<style>
-    .stApp { background-color: #0e1117; color: #fafafa; }
-</style>
-""", unsafe_allow_html=True)
-
 # --- GERENCIAMENTO DE USUÁRIOS (MÁXIMO 5) ---
 ARQUIVO_USUARIOS = "usuarios.json"
 LIMITE_USUARIOS = 5
@@ -46,12 +40,68 @@ API_KEY = "564651f9fa80d6ee58eb7b41bc374e1a"
 HEADERS = {"x-apisports-key": API_KEY}
 BASE_URL = "https://api-sports.io"
 
-# --- TELA DE ACESSO (LOGIN E CADASTRO) ---
+# --- CONTROLE DE SESSÃO ---
 if "autenticado" not in st.session_state:
     st.session_state.autenticado = False
     st.session_state.usuario_atual = ""
 
+# ==========================================
+# TELA DE LOGIN E CADASTRO (FUNDO GRAMADO)
+# ==========================================
 if not st.session_state.autenticado:
+    st.markdown("""
+    <style>
+        /* Fundo com imagem de gramado e leve escurecimento para leitura */
+        .stApp {
+            background-image: linear-gradient(rgba(0, 35, 10, 0.55), rgba(0, 25, 5, 0.70)), 
+                              url("https://unsplash.com");
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            color: #ffffff;
+        }
+        /* Textos e rótulos em branco com sombra suave */
+        .stApp label, .stApp h1, .stApp p, .stApp span {
+            color: #ffffff !important;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+        }
+        /* Campos de Usuário e Senha em branco com letra escura */
+        div[data-baseweb="input"] {
+            background-color: #ffffff !important;
+            border-radius: 6px !important;
+            border: 1px solid #cccccc !important;
+        }
+        div[data-baseweb="input"] input {
+            background-color: #ffffff !important;
+            color: #111111 !important;
+            -webkit-text-fill-color: #111111 !important;
+            text-shadow: none !important;
+        }
+        /* Ícone de mostrar senha */
+        div[data-baseweb="input"] button svg {
+            fill: #333333 !important;
+        }
+        /* Botão Entrar / Cadastrar em vermelho */
+        div.stButton > button {
+            background-color: #d90429 !important;
+            color: #ffffff !important;
+            border: none !important;
+            font-weight: bold !important;
+            border-radius: 6px !important;
+            padding: 0.5rem 1rem !important;
+            box-shadow: 0px 4px 10px rgba(0,0,0,0.4);
+        }
+        div.stButton > button:hover {
+            background-color: #ef233c !important;
+            color: #ffffff !important;
+        }
+        /* Abas de Entrar / Criar Conta */
+        button[data-baseweb="tab"] {
+            color: #ffffff !important;
+        }
+    </style>
+    """, unsafe_allow_html=True)
+
     st.title("⚽ Truyp Score")
     usuarios_cadastrados = carregar_usuarios()
     vagas_restantes = LIMITE_USUARIOS - len(usuarios_cadastrados)
@@ -63,7 +113,7 @@ if not st.session_state.autenticado:
         with aba_login:
             usuario = st.text_input("Usuário", key="login_user")
             senha = st.text_input("Senha", type="password", key="login_pass")
-            if st.button("Acessar Painel", use_container_width=True):
+            if st.button("Entrar", use_container_width=True):
                 if usuario in usuarios_cadastrados and usuarios_cadastrados[usuario] == senha:
                     st.session_state.autenticado = True
                     st.session_state.usuario_atual = usuario
@@ -85,6 +135,15 @@ if not st.session_state.autenticado:
                     else:
                         st.error(msg)
     st.stop()
+
+# ==========================================
+# ESTILO DO PAINEL INTERNO (DARK MODE)
+# ==========================================
+st.markdown("""
+<style>
+    .stApp { background-color: #0e1117; color: #fafafa; }
+</style>
+""", unsafe_allow_html=True)
 
 # --- FUNÇÕES DE DADOS COM CACHE ---
 @st.cache_data(ttl=21600)
@@ -199,4 +258,3 @@ with aba_pre:
             })
         st.dataframe(pd.DataFrame(lista_pre), use_container_width=True, hide_index=True)
     else:
-        st.warning("Grade indisponível ou limite diário atingido.")
