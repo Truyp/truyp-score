@@ -258,3 +258,16 @@ with aba_pre:
         liga_filtro = st.selectbox("Campeonato", ["Todas"] + ligas)
         lista_pre = []
         for j in jogos_dia:
+            if liga_filtro != "Todas" and j["league"]["name"] != liga_filtro:
+                continue
+            hora = datetime.fromisoformat(j["fixture"]["date"]).strftime("%H:%M")
+            lista_pre.append({
+                "Hora": hora,
+                "Liga": j["league"]["name"],
+                "Casa": j["teams"]["home"]["name"],
+                "Fora": j["teams"]["away"]["name"],
+                "Status": j["fixture"]["status"]["short"]
+            })
+        st.dataframe(pd.DataFrame(lista_pre), use_container_width=True, hide_index=True)
+    else:
+        st.warning("Nenhum jogo encontrado na grade de hoje.")
