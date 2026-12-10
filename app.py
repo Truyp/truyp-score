@@ -35,10 +35,10 @@ def salvar_usuario(novo_user, nova_senha):
         json.dump(usuarios, f)
     return True, "Cadastro realizado com sucesso! Você já pode entrar."
 
-# --- CONFIGURAÇÃO DA API ---
+# --- CONFIGURAÇÃO DA API (URL OFICIAL V3) ---
 API_KEY = "564651f9fa80d6ee58eb7b41bc374e1a"
 HEADERS = {"x-apisports-key": API_KEY}
-BASE_URL = "https://api-sports.io"
+BASE_URL = "https://v3.football.api-sports.io"
 
 # --- CONTROLE DE SESSÃO ---
 if "autenticado" not in st.session_state:
@@ -46,21 +46,23 @@ if "autenticado" not in st.session_state:
     st.session_state.usuario_atual = ""
 
 # ==========================================
-# TELA DE LOGIN E CADASTRO (TEMA VERDE/BRANCO/VERMELHO)
+# TELA DE LOGIN E CADASTRO (FUNDO GRAMADO)
 # ==========================================
 if not st.session_state.autenticado:
     st.markdown("""
     <style>
-        /* Fundo predominante verde */
         .stApp {
-            background: linear-gradient(135deg, #0b5328 0%, #14803c 100%);
+            background-image: linear-gradient(rgba(0, 35, 10, 0.55), rgba(0, 25, 5, 0.70)), 
+                              url("https://unsplash.com");
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
             color: #ffffff;
         }
-        /* Textos e rótulos em branco */
         .stApp label, .stApp h1, .stApp p, .stApp span {
             color: #ffffff !important;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
         }
-        /* Campos de Usuário e Senha em branco com letra escura */
         div[data-baseweb="input"] {
             background-color: #ffffff !important;
             border-radius: 6px !important;
@@ -70,12 +72,11 @@ if not st.session_state.autenticado:
             background-color: #ffffff !important;
             color: #111111 !important;
             -webkit-text-fill-color: #111111 !important;
+            text-shadow: none !important;
         }
-        /* Ícone de mostrar senha */
         div[data-baseweb="input"] button svg {
             fill: #333333 !important;
         }
-        /* Botão Entrar / Cadastrar em vermelho */
         div.stButton > button {
             background-color: #d90429 !important;
             color: #ffffff !important;
@@ -83,12 +84,12 @@ if not st.session_state.autenticado:
             font-weight: bold !important;
             border-radius: 6px !important;
             padding: 0.5rem 1rem !important;
+            box-shadow: 0px 4px 10px rgba(0,0,0,0.4);
         }
         div.stButton > button:hover {
             background-color: #ef233c !important;
             color: #ffffff !important;
         }
-        /* Abas de Entrar / Criar Conta */
         button[data-baseweb="tab"] {
             color: #ffffff !important;
         }
@@ -138,22 +139,33 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# --- FUNÇÕES DE DADOS COM CACHE ---
+# --- FUNÇÃO SEGURA DE REQUISIÇÃO ---
+def consultar_api(endpoint):
+    if API_KEY == "COLE_SUA_API_KEY_AQUI" or not API_KEY.strip():
+        return [], "Você ainda não colou sua API_KEY no código (linha 39)."
+    try:
+        resp = requests.get(f"{BASE_URL}/{endpoint}", headers=HEADERS, timeout=15)
+        if resp.status_code != 200:
+            return [], f"Erro HTTP {resp.status_code} ao conectar na API."
+        dados = resp.json()
+        if dados.get("errors"):
+            return [], f"Aviso da API-Football: {dados['errors']}"
+        return dados.get("response", []), None
+    except Exception as e:
+        return [], f"Falha na leitura dos dados: {str(e)}"
+
 @st.cache_data(ttl=21600)
 def buscar_jogos_do_dia():
     hoje = datetime.now().strftime("%Y-%m-%d")
-    res = requests.get(f"{BASE_URL}/fixtures?date={hoje}", headers=HEADERS).json()
-    return res.get("response", [])
+    return consultar_api(f"fixtures?date={hoje}")
 
 @st.cache_data(ttl=120)
 def buscar_jogos_ao_vivo():
-    res = requests.get(f"{BASE_URL}/fixtures?live=all", headers=HEADERS).json()
-    return res.get("response", [])
+    return consultar_api("fixtures?live=all")
 
 @st.cache_data(ttl=180)
 def buscar_estatisticas_jogo(fixture_id):
-    res = requests.get(f"{BASE_URL}/fixtures/statistics?fixture={fixture_id}", headers=HEADERS).json()
-    return res.get("response", [])
+    return consultar_api(f"fixtures/statistics?fixture={fixture_id}")
 
 # --- PAINEL PRINCIPAL ---
 col_titulo, col_sair = st.columns([5, 1])
@@ -182,73 +194,67 @@ with aba_live:
         if st.button("🔄 Atualizar Agora"):
             buscar_jogos_ao_vivo.clear()
 
-    jogos_live = buscar_jogos_ao_vivo()
-    filtrados = []
-    mapa_ids = {}
-
-    for j in jogos_live:
-        minuto = j["fixture"]["status"]["elapsed"] or 0
-        gc = j["goals"]["home"] or 0
-        gf = j["goals"]["away"] or 0
-        diff = abs(gc - gf)
-
-        if not (min_min <= minuto <= min_max):
-            continue
-        if cenario == "Empate" and diff != 0:
-            continue
-        if cenario == "Diferença de 1 Gol" and diff != 1:
-            continue
-
-        nome_jogo = f"{j['teams']['home']['name']} {gc}x{gf} {j['teams']['away']['name']} ({minuto}')"
-        mapa_ids[nome_jogo] = j["fixture"]["id"]
-        filtrados.append({
-            "Min": f"{minuto}'",
-            "Liga": j["league"]["name"],
-            "Mandante": j["teams"]["home"]["name"],
-            "Placar": f"{gc} - {gf}",
-            "Visitante": j["teams"]["away"]["name"]
-        })
-
-    st.write(f"**Partidas no filtro:** {len(filtrados)}")
-    if filtrados:
-        st.dataframe(pd.DataFrame(filtrados), use_container_width=True, hide_index=True)
-
-        st.divider()
-        st.subheader("🔍 Raio-X Estatístico (Sob Demanda)")
-        st.caption("Selecione uma partida para puxar escanteios, chutes e ataques (consome 1 req da cota).")
-        jogo_escolhido = st.selectbox("Escolha o jogo:", list(mapa_ids.keys()))
-        if st.button("Carregar Estatísticas da Partida"):
-            stats = buscar_estatisticas_jogo(mapa_ids[jogo_escolhido])
-            if len(stats) == 2:
-                c1, c2 = st.columns(2)
-                for idx, col in enumerate([c1, c2]):
-                    with col:
-                        st.markdown(f"**{stats[idx]['team']['name']}**")
-                        for item in stats[idx]["statistics"]:
-                            if item["type"] in ["Shots on Goal", "Total Shots", "Corner Kicks", "Ball Possession", "Yellow Cards"]:
-                                st.write(f"{item['type']}: **{item['value'] or 0}**")
-            else:
-                st.warning("Estatísticas detalhadas indisponíveis para esta liga.")
+    jogos_live, erro_live = buscar_jogos_ao_vivo()
+    if erro_live:
+        st.error(erro_live)
     else:
-        st.info("Nenhum jogo ao vivo corresponde aos filtros atuais.")
+        filtrados = []
+        mapa_ids = {}
+
+        for j in jogos_live:
+            minuto = j["fixture"]["status"]["elapsed"] or 0
+            gc = j["goals"]["home"] or 0
+            gf = j["goals"]["away"] or 0
+            diff = abs(gc - gf)
+
+            if not (min_min <= minuto <= min_max):
+                continue
+            if cenario == "Empate" and diff != 0:
+                continue
+            if cenario == "Diferença de 1 Gol" and diff != 1:
+                continue
+
+            nome_jogo = f"{j['teams']['home']['name']} {gc}x{gf} {j['teams']['away']['name']} ({minuto}')"
+            mapa_ids[nome_jogo] = j["fixture"]["id"]
+            filtrados.append({
+                "Min": f"{minuto}'",
+                "Liga": j["league"]["name"],
+                "Mandante": j["teams"]["home"]["name"],
+                "Placar": f"{gc} - {gf}",
+                "Visitante": j["teams"]["away"]["name"]
+            })
+
+        st.write(f"**Partidas no filtro:** {len(filtrados)}")
+        if filtrados:
+            st.dataframe(pd.DataFrame(filtrados), use_container_width=True, hide_index=True)
+
+            st.divider()
+            st.subheader("🔍 Raio-X Estatístico (Sob Demanda)")
+            st.caption("Selecione uma partida para puxar escanteios, chutes e ataques (consome 1 req da cota).")
+            jogo_escolhido = st.selectbox("Escolha o jogo:", list(mapa_ids.keys()))
+            if st.button("Carregar Estatísticas da Partida"):
+                stats, erro_stats = buscar_estatisticas_jogo(mapa_ids[jogo_escolhido])
+                if erro_stats:
+                    st.error(erro_stats)
+                elif len(stats) == 2:
+                    c1, c2 = st.columns(2)
+                    for idx, col in enumerate([c1, c2]):
+                        with col:
+                            st.markdown(f"**{stats[idx]['team']['name']}**")
+                            for item in stats[idx]["statistics"]:
+                                if item["type"] in ["Shots on Goal", "Total Shots", "Corner Kicks", "Ball Possession", "Yellow Cards"]:
+                                    st.write(f"{item['type']}: **{item['value'] or 0}**")
+                else:
+                    st.warning("Estatísticas detalhadas indisponíveis para esta liga.")
+        else:
+            st.info("Nenhum jogo ao vivo corresponde aos filtros atuais.")
 
 with aba_pre:
-    jogos_dia = buscar_jogos_do_dia()
-    if jogos_dia:
+    jogos_dia, erro_dia = buscar_jogos_do_dia()
+    if erro_dia:
+        st.error(erro_dia)
+    elif jogos_dia:
         ligas = sorted(list(set([j["league"]["name"] for j in jogos_dia])))
         liga_filtro = st.selectbox("Campeonato", ["Todas"] + ligas)
         lista_pre = []
         for j in jogos_dia:
-            if liga_filtro != "Todas" and j["league"]["name"] != liga_filtro:
-                continue
-            hora = datetime.fromisoformat(j["fixture"]["date"]).strftime("%H:%M")
-            lista_pre.append({
-                "Hora": hora,
-                "Liga": j["league"]["name"],
-                "Casa": j["teams"]["home"]["name"],
-                "Fora": j["teams"]["away"]["name"],
-                "Status": j["fixture"]["status"]["short"]
-            })
-        st.dataframe(pd.DataFrame(lista_pre), use_container_width=True, hide_index=True)
-    else:
-        st.warning("Grade indisponível ou limite diário atingido.")
