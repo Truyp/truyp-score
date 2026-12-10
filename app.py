@@ -46,24 +46,19 @@ if "autenticado" not in st.session_state:
     st.session_state.usuario_atual = ""
 
 # ==========================================
-# TELA DE LOGIN E CADASTRO (FUNDO GRAMADO)
+# TELA DE LOGIN E CADASTRO (TEMA VERDE/BRANCO/VERMELHO)
 # ==========================================
 if not st.session_state.autenticado:
     st.markdown("""
     <style>
-        /* Fundo com imagem de gramado e leve escurecimento para leitura */
+        /* Fundo predominante verde */
         .stApp {
-            background-image: linear-gradient(rgba(0, 35, 10, 0.55), rgba(0, 25, 5, 0.70)), 
-                              url("https://unsplash.com");
-            background-size: cover;
-            background-position: center;
-            background-attachment: fixed;
+            background: linear-gradient(135deg, #0b5328 0%, #14803c 100%);
             color: #ffffff;
         }
-        /* Textos e rótulos em branco com sombra suave */
+        /* Textos e rótulos em branco */
         .stApp label, .stApp h1, .stApp p, .stApp span {
             color: #ffffff !important;
-            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
         }
         /* Campos de Usuário e Senha em branco com letra escura */
         div[data-baseweb="input"] {
@@ -75,7 +70,6 @@ if not st.session_state.autenticado:
             background-color: #ffffff !important;
             color: #111111 !important;
             -webkit-text-fill-color: #111111 !important;
-            text-shadow: none !important;
         }
         /* Ícone de mostrar senha */
         div[data-baseweb="input"] button svg {
@@ -89,7 +83,6 @@ if not st.session_state.autenticado:
             font-weight: bold !important;
             border-radius: 6px !important;
             padding: 0.5rem 1rem !important;
-            box-shadow: 0px 4px 10px rgba(0,0,0,0.4);
         }
         div.stButton > button:hover {
             background-color: #ef233c !important;
@@ -258,3 +251,4 @@ with aba_pre:
             })
         st.dataframe(pd.DataFrame(lista_pre), use_container_width=True, hide_index=True)
     else:
+        st.warning("Grade indisponível ou limite diário atingido.")
